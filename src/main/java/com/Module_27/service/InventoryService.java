@@ -1,5 +1,6 @@
 package com.Module_27.service;
 
+import com.Module_27.dto.ProductResponse;
 import com.Module_27.dto.StockRequest;
 import com.Module_27.entity.Inventory;
 import com.Module_27.entity.Product;
@@ -10,6 +11,7 @@ import com.Module_27.repository.ProductRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -25,7 +27,7 @@ public class InventoryService {
     }
 
     @Transactional
-    public Product stockIn(Long productId, StockRequest request) {
+    public ProductResponse stockIn(Long productId, StockRequest request) {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() ->
@@ -35,11 +37,20 @@ public class InventoryService {
 
         productRepository.save(product);
 
-        return product;
+        saveHistory(product,
+                request.getQuantity(),
+                "STOCK_IN");
+
+        return new ProductResponse(
+                product.getId(),
+                product.getName(),
+                product.getPrice(),
+                product.getQuantity()
+        );
     }
 
     @Transactional
-    public Product stockOut(Long productId, StockRequest request) {
+    public ProductResponse stockOut(Long productId, StockRequest request) {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() ->
@@ -52,7 +63,17 @@ public class InventoryService {
         product.setQuantity(product.getQuantity() - request.getQuantity());
 
         productRepository.save(product);
-        return product;
+
+        saveHistory(product,
+                request.getQuantity(),
+                "STOCK_OUT");
+
+        return new ProductResponse(
+                product.getId(),
+                product.getName(),
+                product.getPrice(),
+                product.getQuantity()
+        );
     }
 
     public Integer getCurrentStock(Long productId) {
@@ -71,5 +92,19 @@ public class InventoryService {
                         new ResourceNotFoundException("Product not found"));
 
         return historyRepository.findByProductId(productId);
+    }
+
+    private void saveHistory(Product product,
+                             Integer quantity,
+                             String operation) {
+
+        Inventory history = new Inventory();
+
+        history.setProduct(product);
+        history.setOperation(operation);
+        history.setQuantity(quantity);
+        history.setCreatedAt(LocalDateTime.now());
+
+        historyRepository.save(history);
     }
 }
